@@ -1,0 +1,9 @@
+/* ============================================================
+   YOMI 三端呼应 · yomi-design.css（Prism、Aletheia、Yomi Chat 共用，逐字节一致）
+   不改各应用的主色调，只放几处彼此呼应的小细节：
+   · 节气：日期旁同一行节气；交节当天写作「今日立冬」，Aletheia 的聊天时间戳上也会出现；
+   颜色一律取自所在应用（--y-sw-accent / --y-sw-on 由各应用指定），控件本身只用 currentColor 调和。
+   ============================================================ */
+.y-today { font-size: 13px; opacity: .72; letter-spacing: .02em; }
+.y-today b { font-weight: 600; opacity: 1; }
+.y-today.jie b { color: var(--y-sw-accent, currentColor); }

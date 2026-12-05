@@ -1,0 +1,9 @@
+{
+  "id": "builtin-code-review",
+  "name": "代码检视",
+  "desc": "输入 /cr <代码或问题> 以资深工程师视角给出精简建议",
+  "enabled": true,
+  "command": "/cr",
+  "type": "prompt",
+  "template": "请以资深系统工程师的视角检视以下内容，直接指出潜在 bug、边界条件和更简洁的写法：\n{{args}}"
+}

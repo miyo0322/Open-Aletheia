@@ -1,0 +1,9 @@
+{
+  "id": "builtin-tr",
+  "name": "自然互译",
+  "desc": "输入 /tr <文本> 快速进行地道中英互译",
+  "enabled": true,
+  "command": "/tr",
+  "type": "prompt",
+  "template": "请把下面内容自然地翻译成中文（若原文为中文则译为地道英文），保留语气，直接给出译文：\n{{args}}"
+}
