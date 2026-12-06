@@ -373,7 +373,7 @@
     if (!args) return ok(cfg.systemPrompt ? `当前系统指令（${cfg.promptMode === 'override' ? '完全覆写' : '追加'}）：\n${cfg.systemPrompt}` : '还没有设置系统指令。用法：/prompt <内容>，/mode override 可以整段替换');
     if (args === 'clear') { setCfg({ systemPrompt: '' }); return ok('已清空系统指令'); }
     setCfg({ systemPrompt: args });
-    return ok('系统指令已更新' + (cfg.promptMode === 'override' ? '（完全覆写模式，宪章与内置提示都不再发送）' : '（追加在宪章之后）'));
+    return ok('系统指令已更新' + (cfg.promptMode === 'override' ? '（完全覆写：宪章与内置提示都不再发送）' : cfg.modules.charter === false ? '（宪章已关闭：只在安全底线之后追加这段）' : '（追加在宪章之后）'));
   });
 
   def('/mode', '/mode <append|override>', '系统指令是追加，还是完全覆写', args => {
