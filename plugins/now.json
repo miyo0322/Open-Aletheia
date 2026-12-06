@@ -1,0 +1,9 @@
+{
+  "id": "builtin-now",
+  "name": "现在几点",
+  "desc": "/now —— 本地 JS 脚本插件的最小示例，不经过模型",
+  "enabled": true,
+  "command": "/now",
+  "type": "script",
+  "script": "const d = new Date(); return '现在是 ' + d.toLocaleString('zh-CN', { hour12: false }) + (ctx.args ? '\\n你说：' + ctx.args : '');"
+}

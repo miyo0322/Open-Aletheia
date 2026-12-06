@@ -32,6 +32,18 @@ for (const n of ['192', '512']) {
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(OUT, 'static', f));
   else { fs.copyFileSync(path.join(__dirname, 'icon-' + n + '.png'), path.join(OUT, 'static', f)); console.warn('[build] 没找到 ' + f + '，先用 icon-' + n + '.png 顶上（记得把它传上来）'); }
 }
+/* Open Aletheia：plugins/*.json 与 open-aletheia.config.json 打成静态的 plugins.json（线上没有 server.js 的 /api/plugins，前端会退到这里读） */
+{
+  const out = { plugins: [], config: null };
+  try { const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'open-aletheia.config.json'), 'utf8')); if (c && c.kernel) out.config = c.kernel; if (c && Array.isArray(c.plugins)) out.plugins.push(...c.plugins); } catch (_) {}
+  const pdir = path.join(__dirname, 'plugins');
+  if (fs.existsSync(pdir)) for (const f of fs.readdirSync(pdir).sort()) {
+    if (!f.endsWith('.json')) continue;
+    try { const item = JSON.parse(fs.readFileSync(path.join(pdir, f), 'utf8')); if (item && item.id) out.plugins.push(item); } catch (e) { console.warn('[build] 插件 ' + f + ' 不是合法 JSON，跳过'); }
+  }
+  fs.writeFileSync(path.join(OUT, 'static', 'plugins.json'), JSON.stringify(out));
+  console.log('插件：' + out.plugins.length + ' 个');
+}
 /* 字体（Google Sans / Google Sans Code / Noto Sans SC，见 fonts/README.md）：整个目录原样拷过去 */
 /* 没传 fonts/ 也照样部署：页面会退回系统字体，只在日志里提醒一句 */
 if (fs.existsSync(path.join(__dirname, 'fonts'))) fs.cpSync(path.join(__dirname, 'fonts'), path.join(OUT, 'static', 'fonts'), { recursive: true });

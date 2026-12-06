@@ -1,7 +1,7 @@
 {
   "name": "open-aletheia",
-  "version": "3.1.0-oss",
-  "description": "Open Aletheia — The Linux of Digital Life. Local-first, modular, plugin-extensible digital companion.",
+  "version": "3.2.0-oss",
+  "description": "Open Aletheia — 数字生命里的 Linux：本地优先、模块化、一切皆可配置的开源数字生命伴侣。",
   "license": "MIT",
   "private": false,
   "scripts": {

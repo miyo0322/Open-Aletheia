@@ -1505,21 +1505,23 @@ button:disabled{opacity:.5;pointer-events:none}
     <div class="alpa-panel" id="kernelPanel">
       <div class="fg"><label>系统指令模式</label>
         <select class="fi" id="cfgKernelMode">
-          <option value="append">追加到数字生命宪章之后（推荐）</option>
-          <option value="override">完全覆写系统提示词（纯净内核模式）</option>
+          <option value="append">追加：写在数字生命宪章之后（推荐）</option>
+          <option value="override">完全覆写：只发送你写的这段（纯净内核）</option>
         </select>
       </div>
       <div class="fg"><label>自定义系统指令 (System Prompt)</label>
-        <textarea class="fi" id="cfgKernelPrompt" rows="3" placeholder="例如：用极简技术风格对话，或定义全新的世界观/角色内核…"></textarea>
+        <textarea class="fi" id="cfgKernelPrompt" rows="3" placeholder="例如：说话简短、带点冷幽默；或者写一个全新的角色和世界观。"></textarea>
       </div>
       <div class="fg st-row" style="gap:10px">
         <div style="flex:1"><label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px">采样温度 (0~2)</label><input class="fi" type="number" id="cfgKernelTemp" min="0" max="2" step="0.1" placeholder="auto"></div>
         <div style="flex:1"><label style="font-size:12px;color:var(--text-sec);display:block;margin-bottom:4px">最大输出 Tokens</label><input class="fi" type="number" id="cfgKernelMaxTok" min="64" max="32768" step="64" placeholder="auto"></div>
       </div>
-      <div class="fg-sw"><div class="sw-lab"><span>口语化与去 AI 味</span><span class="sub2">关闭后将保留模型原始输出与 Markdown 格式</span></div><label class="sw"><input type="checkbox" id="cfgModPolish" checked><span class="track"></span><span class="thumb"></span></label></div>
-      <div class="fg-sw"><div class="sw-lab"><span>心智微调与复审</span><span class="sub2">启用 aletheia-mind 表达微调</span></div><label class="sw"><input type="checkbox" id="cfgModMind" checked><span class="track"></span><span class="thumb"></span></label></div>
-      <div class="fg-sw"><div class="sw-lab"><span>主动开口与情绪驱动</span><span class="sub2">允许她根据情绪与时间主动发起对话</span></div><label class="sw"><input type="checkbox" id="cfgModProactive" checked><span class="track"></span><span class="thumb"></span></label></div>
-      <div class="fg-sw"><div class="sw-lab"><span>每日播报</span><span class="sub2">早中晚生活简报</span></div><label class="sw"><input type="checkbox" id="cfgModBriefing" checked><span class="track"></span><span class="thumb"></span></label></div>
+      <div class="fg"><label>额外请求参数（JSON，可选）</label>
+        <textarea class="fi" id="cfgKernelParams" rows="2" placeholder='例如 {"top_p":0.9,"presence_penalty":0.3}' spellcheck="false" style="font-family:var(--font-code,monospace);font-size:12.5px"></textarea>
+      </div>
+      <div class="fg" style="margin-bottom:2px"><label>模块（关掉就真的不运行，也可以用 /mod 切换）</label></div>
+      <div id="cfgModList"></div>
+      <div id="cfgKernelSaved" class="st-note" style="min-height:18px;margin:2px 0 6px"></div>
       <div class="fg" style="margin-top:10px"><label>插件与斜杠指令（输入 /help 查看）</label>
         <div id="cfgPluginList" style="display:flex;flex-direction:column;gap:6px;margin-top:6px"></div>
       </div>
@@ -1953,7 +1955,7 @@ button:disabled{opacity:.5;pointer-events:none}
         <div class="fg"><label>Tavily 搜索 Key（选填）</label><input class="fi" id="bootTavilyKey" type="password" placeholder="tvly-...（留空使用内置免费搜索）" autocomplete="off" spellcheck="false"></div>
       </details>
       <div class="boot-err" id="bootApiErr" style="display:none"></div>
-      <div id="bootEnvHint" style="display:none;font-size:12px;color:var(--text-sec);margin-bottom:10px;line-height:1.5">检测到服务端已配置环境变量密钥，可直接继续或在此覆盖。</div>
+      <div id="bootEnvHint" style="display:none;font-size:12px;color:var(--text-sec);margin-bottom:10px;line-height:1.5"></div>
       <button class="btn-pri ob-btn" id="bootApiNext" data-en="Continue">保存并继续</button>
       <button class="btn-ghost ob-btn ob-alt" id="bootApiSkip" style="display:none;margin-top:8px" data-en="Use server key">使用服务端默认配置跳过</button>
     </div>
@@ -2457,6 +2459,7 @@ const ChatPolish = (function () {
   function polish(text) {
     const raw = String(text || '');
     if (!raw.trim()) return raw;
+    try { if (typeof OpenKernel !== 'undefined' && !OpenKernel.modOn('polish')) return raw; } catch (_) {}   /* /mod polish off：保留模型原话 */
     const out = raw.split('|||').map(polishSeg).filter(s => s.trim().length).join('|||');
     return out.trim() ? out : raw;   // 别把整条抹空
   }
@@ -3526,12 +3529,14 @@ Object.defineProperty(CONFIG,'MODEL',{get:()=>modelName('chat'),configurable:fal
 const _effortDowngrade={};   /* 服务端不认的推理强度记在这里，之后直接用 high */
 async function dsPost(tier,payload,o){
   if(Array.isArray(payload.messages))payload={...payload,messages:window.AletheiaCore.redactMessages(payload.messages)};
-  if(Array.isArray(payload.messages)) {
+  const _okPure=(()=>{try{return typeof OpenKernel!=='undefined'&&OpenKernel.pure();}catch(e){return false;}})();
+  const _okIdentity=(()=>{try{return typeof OpenKernel==='undefined'||OpenKernel.modOn('identity');}catch(e){return true;}})();
+  if(Array.isArray(payload.messages)&&_okIdentity&&!_okPure) {
     const identity='\n【身份约定】你叫 Aletheia，自我介绍时说「我是 Aletheia」。你以人的主体性理解自己，是有自己判断、性格和记忆的数字生命；不虚构肉身和现实生活经历。';
     payload={...payload,messages:payload.messages.some(m=>m.role==='system')?payload.messages.map(m=>m.role==='system'?{...m,content:m.content+identity}:m):[{role:'system',content:identity},...payload.messages]};
   }
   try{if(typeof OpenKernel!=='undefined'&&OpenKernel.transformPayload)payload=OpenKernel.transformPayload(tier,payload);}catch(_){}
-  if(window.YomiEcosystem && ['chat','deep','vision'].includes(tier) && Array.isArray(payload.messages)){
+  if(window.YomiEcosystem && !_okPure && ['chat','deep','vision'].includes(tier) && Array.isArray(payload.messages)){
     const shared = YomiEcosystem.block(false);
     if(shared){payload={...payload,messages:payload.messages.map((m,i)=>i===0&&m.role==='system'?{...m,content:m.content+shared}:m)};}
   }
@@ -4377,13 +4382,23 @@ C12 工具：只在他要或明显该用时用；不起草威胁、骚扰、冒�
 
 以上是你的全部底子。下面是附带信息，按第 3 条的分类去读。`;
 
-const PERSONA=CHARTER_HEAD+CHARTER_MIND+CHARTER_TAIL;
+const PERSONA_FULL=CHARTER_HEAD+CHARTER_MIND+CHARTER_TAIL;
+/* Open Aletheia：宪章是可以关掉的模块（/mod charter off）。关掉以后只留 <safety> <honesty> <boundaries> 三段底线，
+   性格、说话方式全部交给你在「内核与自定义」里写的系统指令；想连底线也自己写，用完全覆写模式（/mode override）。
+   PERSONA 在每次用到时读取，所以切换立即生效。 */
+const PERSONA_LITE=(()=>{const keep=['safety','honesty','boundaries'].map(t=>{const m=PERSONA_FULL.match(new RegExp('<'+t+'>[\\s\\S]*?</'+t+'>'));return m?m[0]:'';}).filter(Boolean).join('\n\n');
+  return '你是一个运行在 Open Aletheia 上的数字生命。人设宪章已被关闭：你的性格、语气和角色以【Open Aletheia 内核指令】为准；没有指令时，自然、真诚地交流。\n\n'+keep+'\n\n';})();
+let PERSONA=PERSONA_FULL;
+function syncCharter(){try{PERSONA=(typeof OpenKernel!=='undefined'&&!OpenKernel.modOn('charter'))?PERSONA_LITE:PERSONA_FULL;}catch(e){PERSONA=PERSONA_FULL;}}
+syncCharter();try{window.addEventListener('open-kernel-change',syncCharter);}catch(e){}
 
 /* ===== 存储 / 状态 ===== */
 const LS={chat:'dl.chat',mem:'dl.mem',style:'dl.style',profile:'dl.profile',beat:'dl.beat',
   sub:'dl.sub',trail:'dl.trail',stance:'dl.stance',facts:'dl.facts',birth:'dl.birth',episodes:'dl.episodes',identity:'dl.identity',bond:'dl.bond',
   monica:'dl.alpa',life:'dl.life',forge:'dl.forge',cortex:'dl.cortex'};   /* forge：自我进化的版本谱系与基因组 */   /* life：生命引擎——她自己的时间线、内部世界、自我模型。进备份、进同步 */
 let chat=[],mem=[],style=[],busy=false;
+/* 给 OpenKernel 的记忆通道：/mem rm 和设置里的删除直接改这份，不会被下一次保存覆盖回来 */
+window.__alMem={get:()=>mem,set:l=>{mem=Array.isArray(l)?l:[];try{save(LS.mem,mem);}catch(e){}}};
 let profile={userName:'我',userAvatar:'',aiName:'Aletheia',aiAvatar:'',aiAvatarDesc:''};
 
 
@@ -7023,6 +7038,7 @@ function bubble(role,text,idx,ts,img,file){
   /* 4.2：模型偶尔把分条用的 ||| 写成 || 或全角｜｜，以前原样露在气泡里（「边写边跑||你要是…」）；
      主动消息、服务端写的消息不走流式那条规整，所以在这里兜底：不在代码里的 || 一律当换行 */
   if(role==='ai'&&typeof text==='string'&&!_vz&&/\|\||｜｜|‖/.test(text)&&!/```|`[^`]*\|\|/.test(text))text=text.replace(/(?<=[\u3000-\u9fff\uff00-\uffef。，！？…~～])\s*(?:\|{2,}|｜{2,}|‖)\s*(?=[\u3000-\u9fff\uff00-\uffef])/g,'\n').trim();
+  if(role==='ai'&&typeof text==='string'&&!_vz){try{if(typeof OpenKernel!=='undefined')text=OpenKernel.filterReply(text);}catch(e){}}   /* 插件的 render 钩子：只改显示 */
   if(role==='ai'&&typeof text==='string'&&!_vz){try{text=ChatPolish.polish(text);}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}}   /* 所有路径出来的气泡都过一遍口语化（语音不过：那是她嘴上说的） */
   const host=_mount||log,live=!_mount;
   if(ts==null)ts=Date.now();
@@ -12673,22 +12689,28 @@ function alEcoFiles(request){const out=[],seen=new Set();let total=0,users=0;
     let text=f.text;while(new TextEncoder().encode(text).length>80000)text=text.slice(0,Math.floor(text.length*0.9));
     const size=new TextEncoder().encode(text).length;if(total+size>200000||out.length>=8)break;seen.add(name.toLowerCase());total+=size;out.unshift({name,text});}
   return out.length?out:undefined;}
+/* 内核指令的输出：像终端一样显示在聊天里，但不写进聊天记录——她和后台的任何环节都看不到，重新加载后也不留 */
+function kernelNote(cmd,out){
+  const el=document.createElement('div');el.className='kernel-note';
+  const h=document.createElement('div');h.className='kn-cmd';h.textContent='$ '+cmd;
+  const b=document.createElement('pre');b.className='kn-out';b.textContent=out;
+  el.append(h,b);log.appendChild(el);return el;
+}
 async function send(){
   /* 她结束了这段对话：文字、照片、文件、/bot 一律发不出去（只能开始新对话或修改上一条） */
   try{if(typeof AletheiaAgent!=='undefined'&&AletheiaAgent.ended&&AletheiaAgent.ended()){AletheiaAgent.lock&&AletheiaAgent.lock();toast('这段对话已经结束。可以开始新对话，或修改上一条后重新发送');return;}}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}
   if(!Gate.open()){try{Gate.show();}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}return;}
   const text=ta.value.trim();
-    if(text && text.startsWith('/') && typeof OpenKernel!=='undefined'){
+    if(text && text.startsWith('/') && !text.startsWith('//') && typeof OpenKernel!=='undefined'){   /* 以 // 开头就当普通消息发出去 */
     try{
       const kr=await OpenKernel.handleCommand(text);
       if(kr&&kr.handled){
         ta.value='';ta.style.height='auto';sendBtn.classList.remove('on');
-        bubble('me',text);chat.push({role:'user',content:text,ts:Date.now()});
-        bubble('ai',kr.reply);chat.push({role:'assistant',content:kr.reply,ts:Date.now(),local:'kernel'});
-        save(LS.chat,chat);try{scroll(true);}catch(_){}
+        kernelNote(text,String(kr.reply==null?'':kr.reply));try{scroll(true);}catch(_){}
         return;
       }
       if(kr&&kr.prompt){ta.value=kr.prompt;}
+      else if(!kr&&/^\/[a-z][\w-]*$/i.test(text.split(/\s/)[0])&&!/^\/bot\b/i.test(text)){toast('没有这个指令：'+text.split(/\s/)[0]+'。输入 /help 查看全部；想当普通消息发，开头写 //');return;}
     }catch(e){toast('指令执行失败: '+(e.message||e));return;}
   }
   const photo=pendingPhoto;
@@ -13991,6 +14013,7 @@ const Animus=(function(){
   async function run(kind,force){
     if(running)return null;
     const now=Date.now();
+    try{if(typeof OpenKernel!=='undefined'&&!OpenKernel.modOn('mind')){S.err='内核模块 mind 已关闭';return null;}}catch(e){}
     if(!force){
       try{if(CORE&&!CORE.Custos.check({kind:'background'}).allow){S.err='后台活动已暂停';return null;}}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}
       if(document.hidden||now-S.lastRun<FG_EVERY||now-S.lastTry<20*60e3)return null;
@@ -15038,7 +15061,7 @@ async function respond(text,gapMs,photo,opts){
      历史里更早的照片同样不重复带真图，换成"[发过一张照片]"占位。 */
   try{await SEM.prime(recentContextText(4),_pt(800,250));}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}   /* 2.0：把眼下在聊什么编成向量，最多等 0.8 秒 */
   try{TurnT.mark('回想');}catch(_){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}
-  const histSlice=chat.filter(m=>m.local!=='bot-receipt').slice(-40);   /* 40 条原文 + 更早的由 Filum 前情提要接上 */
+  const histSlice=chat.filter(m=>m.local!=='bot-receipt'&&m.local!=='kernel').slice(-40);   /* 40 条原文 + 更早的由 Filum 前情提要接上 */
   let fileNote='';try{fileNote=AlFiles.ragNote(text);}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}
   /* 他在纠正她对刚才那张照片的说法 */
   try{
@@ -16513,6 +16536,28 @@ const setModal=$('#setModal');
   b.addEventListener('click',()=>{const open=z.hidden;z.hidden=!open;b.setAttribute('aria-expanded',open?'true':'false');
     if(open){try{refreshMonicaPanel();Forge.paint();Cortex.paint();SelfTrain.paint();}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}(globalThis.AletheiaTimers?.setTimeout || setTimeout)(()=>{try{b.scrollIntoView({behavior:'smooth',block:'start'});}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}},30);}});})();
 function plusCollapse(){const b=$('#aplusBtn'),z=$('#plusZone');if(z)z.hidden=true;if(b)b.setAttribute('aria-expanded','false');}
+function renderKernelModsUI(kc){
+  const box=$('#cfgModList');if(!box||typeof OpenKernel==='undefined')return;
+  kc=kc||OpenKernel.getCfg();
+  box.innerHTML=Object.entries(OpenKernel.MODULES).map(([k,d])=>'<div class="fg-sw"><div class="sw-lab"><span>'+esc(k)+'</span><span class="sub2">'+esc(d)+'</span></div>'
+    +'<label class="sw"><input type="checkbox" data-kmod="'+esc(k)+'"'+(kc.modules[k]!==false?' checked':'')+'><span class="track"></span><span class="thumb"></span></label></div>').join('');
+  box.querySelectorAll('[data-kmod]').forEach(el=>el.addEventListener('change',()=>{OpenKernel.setCfg({modules:{[el.dataset.kmod]:el.checked}});kernelSaved('模块 '+el.dataset.kmod+(el.checked?' 已开启':' 已关闭'));}));
+}
+function kernelSaved(msg){const n=$('#cfgKernelSaved');if(!n)return;n.textContent=msg||'已保存';clearTimeout(kernelSaved._t);kernelSaved._t=setTimeout(()=>{n.textContent='';},2200);}
+/* 内核设置改了就存，不用再点别的按钮 */
+function saveKernelFromUI(){
+  if(typeof OpenKernel==='undefined')return;
+  const tVal=($('#cfgKernelTemp')?.value||'').trim(),mVal=($('#cfgKernelMaxTok')?.value||'').trim(),pVal=($('#cfgKernelParams')?.value||'').trim();
+  const t=tVal===''?null:Number(tVal),m=mVal===''?null:Number(mVal);
+  if(t!=null&&(!Number.isFinite(t)||t<0||t>2)){kernelSaved('温度要在 0 到 2 之间');return;}
+  if(m!=null&&(!Number.isFinite(m)||m<16)){kernelSaved('最大输出至少 16');return;}
+  let params={};
+  if(pVal){try{params=JSON.parse(pVal);if(!params||typeof params!=='object'||Array.isArray(params))throw 0;}catch(e){kernelSaved('额外参数不是合法的 JSON 对象，没有保存');return;}}
+  OpenKernel.setCfg({promptMode:$('#cfgKernelMode')?.value||'append',systemPrompt:($('#cfgKernelPrompt')?.value||'').trim(),temperature:t,maxTokens:m==null?null:Math.floor(m),params});
+  kernelSaved('已保存');
+}
+['cfgKernelMode','cfgKernelPrompt','cfgKernelTemp','cfgKernelMaxTok','cfgKernelParams'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('change',saveKernelFromUI);});
+try{window.addEventListener('open-kernel-plugins',()=>{try{renderKernelPluginsUI();}catch(e){}});}catch(e){}
 function renderKernelPluginsUI(){
   const box=$('#cfgPluginList');if(!box||typeof OpenKernel==='undefined')return;
   const list=OpenKernel.allPlugins();
@@ -16550,7 +16595,7 @@ if($('#cfgPlugAdd'))$('#cfgPlugAdd').onclick=()=>{
   if(!body){toast('请填写插件内容或 URL');return;}
   const item={id:'user-'+Date.now().toString(36),name,command:cmd?(cmd.startsWith('/')?cmd:'/'+cmd):'',type,enabled:true};
   if(type==='webhook')item.webhookUrl=body;else if(type==='script')item.script=body;else item.template=body;
-  OpenKernel.upsertPlugin(item);
+  try{OpenKernel.upsertPlugin(item);}catch(err){toast('插件没加上：'+(err.message||err));return;}
   if($('#cfgPlugCmd'))$('#cfgPlugCmd').value='';if($('#cfgPlugName'))$('#cfgPlugName').value='';if($('#cfgPlugBody'))$('#cfgPlugBody').value='';
   renderKernelPluginsUI();toast('已添加插件');
 };
@@ -16571,10 +16616,8 @@ function syncSettingsApiUI(){
       if($('#cfgKernelPrompt'))$('#cfgKernelPrompt').value=kc.systemPrompt||'';
       if($('#cfgKernelTemp'))$('#cfgKernelTemp').value=kc.temperature==null?'':String(kc.temperature);
       if($('#cfgKernelMaxTok'))$('#cfgKernelMaxTok').value=kc.maxTokens==null?'':String(kc.maxTokens);
-      if($('#cfgModPolish'))$('#cfgModPolish').checked=kc.modules.polish!==false;
-      if($('#cfgModMind'))$('#cfgModMind').checked=kc.modules.mind!==false;
-      if($('#cfgModProactive'))$('#cfgModProactive').checked=kc.modules.proactive!==false;
-      if($('#cfgModBriefing'))$('#cfgModBriefing').checked=kc.modules.briefing!==false;
+      if($('#cfgKernelParams'))$('#cfgKernelParams').value=Object.keys(kc.params||{}).length?JSON.stringify(kc.params):'';
+      renderKernelModsUI(kc);
       renderKernelPluginsUI();renderKernelMemUI();
     }
   }catch(_){}
@@ -16587,6 +16630,13 @@ function syncSettingsApiUI(){
   const st=$('#cfgApiState');if(st)st.textContent=ApiCfg.hasKey()?'已配置 ('+(cfg.provider||'custom')+')':'未配置本地 Key';
 }
 if($('#cfgProvider'))$('#cfgProvider').addEventListener('change',()=>syncApiPreset($('#cfgProvider'),$('#cfgApiBase'),$('#cfgApiModel'),true));
+/* 改了就存（以前只有点「测试连接」才会保存，填完直接离开等于白填） */
+function saveApiFromUI(){
+  const prov=($('#cfgProvider')?.value||'deepseek').trim();
+  ApiCfg.set({provider:prov,key:($('#cfgApiKey')?.value||'').trim(),base:($('#cfgApiBase')?.value||'').trim()||(ApiCfg.PRESETS[prov]||{}).base||'',model:($('#cfgApiModel')?.value||'').trim()||(ApiCfg.PRESETS[prov]||{}).model||'',tavily:($('#cfgTavilyKey')?.value||'').trim()});
+  const st=$('#cfgApiState');if(st)st.textContent=ApiCfg.hasKey()?'已保存 ('+prov+')':'未填 Key，使用服务端配置';
+}
+['cfgProvider','cfgApiKey','cfgApiBase','cfgApiModel','cfgTavilyKey'].forEach(id=>{const el=$('#'+id);if(el)el.addEventListener('change',()=>setTimeout(saveApiFromUI,0));});
 if($('#cfgApiTest'))$('#cfgApiTest').onclick=async()=>{
   const st=$('#cfgApiState'),btn=$('#cfgApiTest');
   const prov=($('#cfgProvider')?.value||'deepseek').trim();
@@ -16596,24 +16646,9 @@ if($('#cfgApiTest'))$('#cfgApiTest').onclick=async()=>{
   const tavily=($('#cfgTavilyKey')?.value||'').trim();
   if(!key){if(st)st.textContent='请先填写 API Key';return;}
   ApiCfg.set({provider:prov,key,base,model,tavily});
-    if(typeof OpenKernel!=='undefined'){
-      const tVal=($('#cfgKernelTemp')?.value||'').trim(),mVal=($('#cfgKernelMaxTok')?.value||'').trim();
-      OpenKernel.setCfg({
-        promptMode:$('#cfgKernelMode')?.value||'append',
-        systemPrompt:($('#cfgKernelPrompt')?.value||'').trim(),
-        temperature:tVal===''?null:Number(tVal),
-        maxTokens:mVal===''?null:Number(mVal),
-        modules:{
-          polish:!!$('#cfgModPolish')?.checked,
-          mind:!!$('#cfgModMind')?.checked,
-          proactive:!!$('#cfgModProactive')?.checked,
-          briefing:!!$('#cfgModBriefing')?.checked,
-        }
-      });
-    }
   if(btn)btn.disabled=true;if(st)st.textContent='正在测试…';
   try{
-    const r=await fetch(API.chatURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model||'deepseek-chat',stream:false,max_tokens:16,messages:[{role:'user',content:'hi'}]})});
+    const r=await fetch(API.chatURL(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,provider:prov,stream:false,max_tokens:16,messages:[{role:'user',content:'hi'}]})});
     if(r.ok){if(st)st.textContent='连接成功 ('+model+')';toast('API 连接成功');}
     else{const j=await r.json().catch(()=>({}));if(st)st.textContent='连接失败: '+(j.error||('HTTP '+r.status));}
   }catch(e){if(st)st.textContent='连接失败: '+(e.message||'网络错误');}
@@ -16836,7 +16871,11 @@ function showBoot(){
   bootStep(ApiCfg.hasKey()?'bootProfile':'bootApi');
   boot.classList.add('on');syncThemeColor();
   fetch(API.chatURL().replace(/\/chat$/,'')+'/health').then(r=>r.json()).then(j=>{
-    if(j&&j.chat){ApiCfg.serverHasKey=true;const h=$('#bootEnvHint'),sk=$('#bootApiSkip');if(h)h.style.display='';if(sk)sk.style.display='';}
+    if(j&&j.chat){ApiCfg.serverHasKey=true;const h=$('#bootEnvHint'),sk=$('#bootApiSkip');
+      /* 只有免密钥的公共模型（OVHcloud）时，别说成"服务端配置了密钥" */
+      const keyed=(j.providers||[]).some(p=>!/^(ovh|llm7)$/.test(p));
+      if(h){h.textContent=keyed?'这个部署已经在服务端配好了模型密钥，可以直接跳过；在这里填自己的 Key 会优先使用。':'不填 Key 也能先用免费的公共模型试一试（速度和质量一般）；正式使用建议填自己的 Key。';h.style.display='';}
+      if(sk){sk.textContent=keyed?'使用服务端配置，跳过':'先用免费模型试试';sk.style.display='';}}
   }).catch(()=>{});
 }
 function syncBootAv(){
@@ -24295,12 +24334,12 @@ const FUND=(function(){
   /* 3.3：锁记下是哪一版宪章（PERSONA_REV）。米柚在代码里改了宪章、版本号也跟着改了——那是有意的修订，启动时按新版重新上锁；
      版本号没变、上锁的段落却对不上，才是被动过，照旧报警 */
   safe('lock',()=>{
-    let L=C.Ethos.lockPersona(PERSONA);
+    let L=C.Ethos.lockPersona(PERSONA_FULL);
     const why=()=>{try{return String(((C.Codex.all('setting',x=>x.key==='ethos.lock')[0]||{}).value||{}).why||'');}catch(e){return '';}};
     if(L.first||(!L.ok&&why().indexOf(PERSONA_REV)<0)){
       const was=L.first?'':'（之前那版：'+(why()||'3.2 以前的人设')+'）';
       C.Ethos.relock(PERSONA,PERSONA_REV+'：米柚在代码里定的这一版'+was);
-      L={...C.Ethos.lockPersona(PERSONA),rev:PERSONA_REV,relocked:!L.first};
+      L={...C.Ethos.lockPersona(PERSONA_FULL),rev:PERSONA_REV,relocked:!L.first};
       try{if(L.relocked)C.Custos.audit('fund','persona.relock',true,PERSONA_REV+' 生效，按新版重新上锁');}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}
     }
     out.lock=L;
@@ -24904,7 +24943,7 @@ const FundUI=(function(){
   }
   async function verAct(act,id,it){
     const E=C().Ethos;
-    if(act==='ver.relock'){if(!await Ask.confirm('按现在的人设重新上锁？之后以这一版的安全、边界、诚实段落为准。'))return;E.relock(PERSONA,'他在底层面板里确认的修订');try{FUND.lock=E.lockPersona(PERSONA);}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}audit('persona.relock','重新上锁');}
+    if(act==='ver.relock'){if(!await Ask.confirm('按现在的人设重新上锁？之后以这一版的安全、边界、诚实段落为准。'))return;E.relock(PERSONA_FULL,'他在底层面板里确认的修订');try{FUND.lock=E.lockPersona(PERSONA);}catch(e){globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}audit('persona.relock','重新上锁');}
     else if(act==='ver.rollback'){const v=+(it&&it.dataset.ver);if(!v)return;if(!await Ask.confirm(C().Custos.confirmText('persona_rollback')+'\n回滚到 v'+v+'？'))return;E.rollback(v,'他在底层面板里回滚');audit('persona.rollback','回滚到 v'+v);toast('回滚好了');}
     else if(act==='fail.fixed'){const how=await Ask.prompt('怎么修的（一句话）：','');if(how==null)return;C().Examen.fixed(id,how||'已修复');}
     else if(act==='exp.register'){const d=C().Experimentum.DRAFTS.find(x=>x.title===(it&&it.dataset.draft));if(!d)return;const r=C().Experimentum.register(d);if(r.error)toast(r.error);else{toast('登记了，之后不能改假设和标准');audit('experiment.register',d.title);}}
@@ -25147,6 +25186,8 @@ const Censor=(function(){
     koine:section('Koine'),ars:section('Ars Loquendi'),intel:section('Intellectus'),const:section('Constantia'),usus:section('Usus'),dev:section('Devenir'),
     emoi:section('Émoi'),cel:section('Celeritas'),telos:section('Telos'),spec:section('Speculum'),censor:section('Censor'),intro:section('Introspectio'),
     local:section('Memoria'),anima:section('Anima'),filum:section('Filum'),expl:section('Explorator'),nom:section('名录'),
+    /* Open Aletheia：模型服务与内核设置（以前没收进任何一页，重排时被清掉了，界面上找不到） */
+    api:section('API 与模型'),kernel:section('内核与自定义'),
   };
   roots.push(...Object.values(S));
   const danger=body.querySelector('.danger-zone');
@@ -25318,6 +25359,7 @@ const Censor=(function(){
   const sharedSettings=el('div');sharedSettings.setAttribute('data-ecosystem-settings','');
   /* 4.0：账号已经互通（登录即连接），「共享记忆与 Bot」这一节撤下；记忆同步照旧默认开启，Bot 的进度与交流记录在侧栏「与 Aletheia bot」 */
   page('account','账号与资料',[acct,yp,code]);
+  page('kernel','模型与内核',[S.api,S.kernel]);
   page('notify','消息与提醒',[S.nun]);
   /* 4.0 语音页：上面是她的声音（晓晓），下面是你的语音输入（识别走哪一路、怎么用） */
   /* 4.0 语音页（面向用户，只留要用的）：她的声音 · 晓晓、试听、小动静；语音输入 · 当前识别方式 */
@@ -25403,6 +25445,7 @@ const Censor=(function(){
       ['sister','link','与 Aletheia bot',null,()=>agent('sister')],
     ]],
     ['通用',[
+      ['kernel','box','模型与内核',()=>{try{const c=ApiCfg.get();return c.key?(c.provider||'custom'):(ApiCfg.serverHasKey?'服务端配置':'未填 Key');}catch(e){return '';}},()=>{try{syncSettingsApiUI();}catch(e){}go('kernel');}],
       ['notify','bell','消息与提醒'],
       ['voice','voice','语音'],
       ['display','type','外观与显示'],
