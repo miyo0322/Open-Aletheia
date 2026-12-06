@@ -1,4 +1,4 @@
 {
-  "buildCommand": "node rebuild.mjs",
+  "buildCommand": "node build.js",
   "framework": null
 }

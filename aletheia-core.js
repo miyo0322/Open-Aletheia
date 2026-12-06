@@ -3021,6 +3021,7 @@
       }
       if (a.kind === 'proactive') {
         const p = P.proactive;
+        try { if (typeof OpenKernel !== 'undefined' && !OpenKernel.modOn('proactive')) return deny('内核模块 proactive 已关闭'); } catch (_) {}
         if (!p.on) return deny('他关掉了主动联系');
         if (p.pausedUntil && t < p.pausedUntil) return deny('他让她先别发，暂停到 ' + T.label(p.pausedUntil, t) + ' ' + T.clockLabel(p.pausedUntil));
         if (p.quiet && p.quiet.length === 2 && p.quiet[0] !== p.quiet[1]) { const h = T.parts(t).h; const [x, y] = p.quiet; if (x < y ? (h >= x && h < y) : (h >= x || h < y)) return deny('现在是他设的安静时段'); }

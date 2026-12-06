@@ -755,6 +755,7 @@ const AletheiaAgent = (function () {
   }
   function briefPush(now) {
     if (!S.brief.on) return null;
+    try { if (!(typeof OpenKernel === 'undefined' || OpenKernel.modOn('briefing'))) return null; } catch (_) {}
     const at = nextBriefAt(now || Date.now());
     if (at - Date.now() > 7 * DAY) return null;
     const n = S.tasks.filter(t => t.state === 'input').length;
@@ -1168,6 +1169,7 @@ const AletheiaAgent = (function () {
   const userIdx = () => { const out = []; chat.forEach((m, i) => { if (m && m.role === 'user' && !m.callLog) out.push(i); }); return out; };
   function react(e, o) {
     o = o || {};
+    try { if (!(typeof OpenKernel === 'undefined' || OpenKernel.modOn('reactions'))) return false; } catch (_) {}
     try {
       const ix = userIdx(); if (!ix.length) return false;
       const i = ix[ix.length - 1], m = chat[i]; if (!m || m.react) return false;
@@ -3246,7 +3248,7 @@ const AletheiaAgent = (function () {
         /* 交给服务器写的那一份：回到前台先等收件箱送来（最多 15 秒），等不到再自己整理 */
         const hd = S.briefHanded;
         if (hd && hd.slot === due.k && hd.day === dayKey(Date.now(), due) && Date.now() - visibleAt < 15000) (globalThis.AletheiaTimers?.setTimeout || setTimeout)(() => tick(), 16000);
-        else await makeBrief();
+        else if ((typeof OpenKernel === 'undefined' || OpenKernel.modOn('briefing'))) await makeBrief();
       }
       try { await greetTick(); } catch (e) {globalThis.AletheiaCore?.DiagLog?.record('runtime','exception');}
       /* 4.1：生活这一边——记下他发的照片、傍晚光线好时提一句、每月第一次打开时整理上个月 */
