@@ -1,5 +1,7 @@
 # Open Aletheia
 
+[![olud.ai](https://olud.ai/badge.php?tool=open-aletheia)](https://olud.ai/tool/open-aletheia.html)
+
 **Open Aletheia** 是一个模块化、可编程、本地优先的开源数字生命伴侣。无需注册云端账号、无需配置数据库：下载后启动，在首次进入弹窗填入 API Key 即可使用。
 
 ## 为什么这样设计
