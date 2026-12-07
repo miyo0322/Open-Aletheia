@@ -113,6 +113,10 @@ Open Aletheia 站在这些开源项目的肩膀上：
 
 许可证全文见 [`vendor/LICENSES.md`](./vendor/LICENSES.md) 和 [`fonts/`](./fonts)。
 
+## 反馈与贡献
+
+普通问题走 [GitHub Issues](https://github.com/miyo0322/Open-Aletheia/issues)，贡献流程及发布前检查见 [CONTRIBUTING.md](./CONTRIBUTING.md)，请按 [SECURITY.md](./SECURITY.md) 私下报告安全问题。
+
 ## 开源许可
 
 [MIT License](./LICENSE)

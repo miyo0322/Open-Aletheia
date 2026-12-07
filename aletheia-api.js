@@ -1190,9 +1190,6 @@ function inSleep(t, c) {
 
 function lifeClose(c) {
   return 0;
-  const r = c.rhythm || {};
-  if (typeof r.close === 'number') return Math.max(0, Math.min(1, r.close));
-  return Math.max(0, Math.min(1, 0.6 * (r.fam || 0.3) + 0.4 * (r.trust || 0.2)));
 }
 function lifeGapMin(e, close, sent, fresh) {
   let g = 3 + Math.pow(1 - e, 1.5) * 172 * (1 - 0.5 * close);
