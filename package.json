@@ -6,7 +6,8 @@
   "private": false,
   "scripts": {
     "start": "node server.js",
-    "build": "node build.js"
+    "build": "node build.js",
+    "test": "node --test tests/open-kernel.test.cjs"
   },
   "engines": {
     "node": ">=18.0.0"
