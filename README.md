@@ -2,25 +2,9 @@
 
 [![olud.ai](https://olud.ai/badge.php?tool=open-aletheia)](https://olud.ai/tool/open-aletheia.html)
 
-**数字生命里的 Linux。** 本地优先、模块化、一切皆可配置的开源数字生命伴侣。
+Open Aletheia 是一个可以自托管的开源 AI 聊天应用。它把聊天记忆保存在本地，支持查看、搜索和删除。你可以按需启停模块、切换模型服务商，或通过插件扩展功能。
 
-不用注册账号，不用配数据库：下载、`npm start`、在欢迎页填一个 API Key，就能开始。
-
----
-
-## 「像 Linux 一样自由」具体指什么
-
-| Linux | Open Aletheia |
-|---|---|
-| 内核模块可以 `modprobe` / `rmmod` | 7 个模块都能单独关掉：`/mod charter off`，关了就真的不跑 |
-| 可以换掉 init，自己决定开机跑什么 | 系统提示词可以「追加」，也可以「完全覆写」：覆写后模型只收到你写的那段，程序不再塞任何东西 |
-| `sysctl` 调内核参数 | `/temp` `/tokens` 之外，`/param` 可以设任意请求参数（`top_p`、`presence_penalty`、`stop`……） |
-| 包管理器装软件 | `/plugin install <网址>` 装插件，或者把 `.json` 丢进 `plugins/` |
-| shell 脚本、管道、过滤器 | 本地 JS 钩子：改写发给模型的消息（`beforePrompt`），过滤显示出来的回复（`render`），或者写成一条新指令 |
-| `alias` | `/alias /gm 早安，{{args}}` |
-| `/proc` 随时看 | `/kernel` 看全貌，`/mem` 查记忆、`/mem rm 3` 删记忆 |
-| 发行版：把一套配置打包分享 | `/export` 导出 `open-aletheia.config.json`（不含 API Key），别人 `/import <网址>` 一键装上 |
-| 换硬件 | 9 家预设服务商 + 任意 OpenAI 兼容接口，`/provider`、`/model` 随时切 |
+本地运行不需要注册账号或配置数据库。使用云端模型时，发给模型的内容会传给所选服务商。
 
 ## 快速开始
 
