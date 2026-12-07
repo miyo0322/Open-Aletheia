@@ -11,7 +11,7 @@
 */
 (function (global) {
   'use strict';
-  const VERSION = '3.2-oss';
+  const VERSION = '3.2.0';
   const K_CFG = 'al.kernel';
   const K_PLUGINS = 'al.plugins';
 

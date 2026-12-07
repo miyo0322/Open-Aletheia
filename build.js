@@ -26,7 +26,7 @@ const REGION = (() => { const v = (process.env.ALETHEIA_REGION || 'hkg1').trim()
 
 mk(path.join(OUT, 'static'));
 for (const f of ['sw.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'badge-96.png', 'aletheia-core.js', 'noesis-1.json']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, 'static', f));
-/* 桌面图标用的满版图（3.3 新加）：没传上来也照样部署，先拿圆角那张顶上，日志里提醒一句 */
+/* 桌面图标用的满版图：没传上来也照样部署，先拿圆角那张顶上，日志里提醒一句 */
 for (const n of ['192', '512']) {
   const f = 'icon-maskable-' + n + '.png', src = path.join(__dirname, f);
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(OUT, 'static', f));
@@ -57,14 +57,14 @@ else console.warn('⚠ 没找到 fonts/ 目录：这次部署不带字体，页�
   const tag = '<script src="aletheia-core.js"></script>';
   if (html.indexOf(tag) < 0) throw new Error('index.html 里找不到 ' + tag);
   let built = html.replace(tag, () => '<script id="al-core">\n' + core + '\n</script>');
-  /* 4.x：互通的两个小脚本同样内联，离线也在 */
-  /* 4.x：开源库（vendor/，许可证见 vendor/LICENSES.md）与意图解析层同样内联 */
+  /* 互通的两个小脚本同样内联，离线也在 */
+  /* 开源库（vendor/，许可证见 vendor/LICENSES.md）与意图解析层同样内联 */
   for (const f of ['vendor/material-web.js', 'aletheia-ask.js', 'open-kernel.js', 'yomi-design.js', 'yomi-health.js', 'vendor/chrono-zh.js', 'vendor/pinyin-lite.js', 'vendor/fuse-basic.js', 'yomi-intent.js', 'aletheia-agent.js', 'aletheia-portrait.js', 'aletheia-ask.js']) {
     const body = fs.readFileSync(path.join(__dirname, f), 'utf8');
     if (/<\/script/i.test(body)) throw new Error(f + ' 里出现了 </script');
     built = built.replace('<script src="' + f + '"></script>', () => '<script>\n' + body + '\n</script>');
   }
-  /* 3.8：统一设计的样式与脚本同样内联 */
+  /* 统一设计的样式与脚本同样内联 */
   for (const f of ['yomi-design.css', 'aletheia-refine.css']) {
     const body = fs.readFileSync(path.join(__dirname, f), 'utf8');
     if (/<\/style/i.test(body)) throw new Error(f + ' 里出现了 </style');
@@ -81,7 +81,7 @@ else console.warn('⚠ 没找到 fonts/ 目录：这次部署不带字体，页�
 let strip = x => x;
 try { ({ strip } = require('./tools/strip-comments.js')); } catch (e) { console.warn('没找到 tools/strip-comments.js：后端代码按原样部署'); }
 /* Credentials are supplied to the deployed functions by the project environment. */
-/* 3.5：构建日志里列一张部署体检（哪些功能开了、缺什么），不打印密钥 */
+/* 构建日志里列一张部署体检（哪些功能开了、缺什么），不打印密钥 */
 try { const r = require('./tools/check-deploy.js').check(__dirname); console.log('部署体检：'); for (const [n, on, note, must] of r.rows) console.log((on ? '  ✓ ' : must ? '  ✗ ' : '  ○ ') + n + (note && !(on && /^(必填|填)/.test(note)) ? '  —— ' + note : '')); } catch (e) {}
 const FUNCS = [['api', null], ['api/push/deliver', 'push/deliver']];
 for (const [fpath, fixed] of FUNCS) {
